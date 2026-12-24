@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>@@TITLE@@</title>
+<style>
+:root { --bg:#e6eaee; --sheet:#f8fafb; --view:#dfe5ea; --ink:#18222c; --muted:#566473; --rule:#c5ced7; --mark:#b8321f; --chip:#e4e9ee;
+  --ui:"IBM Plex Sans Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; --num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f141a; --sheet:#171f28; --view:#1a222b; --ink:#e3e9ef; --muted:#95a3b1; --rule:#2c3844; --mark:#ff7a66; --chip:#22303c; color-scheme:dark; } }
+*, *::before, *::after { box-sizing:border-box; } [hidden] { display:none !important; }
+html, body { height:100%; } body { margin:0; padding:12px 16px; background:var(--bg); color:var(--ink); font:15px/1.45 var(--ui); }
+.app { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:12px; height:100%; min-height:520px; }
+.stage { position:relative; min-width:0; border:1px solid var(--rule); background:var(--view); overflow:hidden; }
+#gl { display:block; width:100%; height:100%; touch-action:none; }
+.over { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.bar { position:absolute; top:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
+.grp { display:flex; flex-wrap:wrap; max-width:100%; pointer-events:auto; border:1px solid var(--rule); background:var(--sheet); }
+.grp button { font:500 13px/1 var(--ui); color:var(--ink); background:none; border:0; border-right:1px solid var(--rule); padding:9px 11px; cursor:pointer; }
+.grp button:last-child { border-right:0; } .grp button:hover, li button:hover { background:var(--chip); }
+button[aria-pressed="true"] { background:var(--mark) !important; color:var(--sheet) !important; }
+:focus-visible { outline:2px solid var(--mark); outline-offset:1px; }
+.hint { position:absolute; left:10px; bottom:10px; max-width:calc(100% - 20px); font-size:12.5px; color:var(--muted); background:var(--sheet); border:1px solid var(--rule); padding:5px 9px; }
+.msg { position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; color:var(--muted); }
+.no { position:absolute; left:0; top:0; min-width:22px; text-align:center; font:600 11.5px/20px var(--num); padding:0 5px; border:1px solid var(--ink); border-radius:11px; background:var(--sheet); color:var(--ink); pointer-events:auto; cursor:pointer; }
+.no.on { background:var(--mark); color:var(--sheet); border-color:var(--mark); }
+.tip { position:absolute; left:0; top:0; font:500 12.5px/1 var(--num); color:var(--mark); background:var(--sheet); border:1px solid var(--mark); padding:4px 6px; white-space:nowrap; }
+.panel { min-width:0; background:var(--sheet); border:1px solid var(--rule); overflow-y:auto; padding:14px 16px; display:flex; flex-direction:column; gap:18px; }
+h1 { font-size:20px; font-weight:600; margin:0; text-wrap:balance; } h2 { font-size:13.5px; font-weight:600; color:var(--muted); margin:0 0 8px; }
+.sub { color:var(--muted); font-size:13.5px; margin:4px 0 0; } p { margin:0; }
+dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 12px; margin:0; font-size:13.5px; } dt { color:var(--muted); } dd { margin:0; font-family:var(--num); font-size:12.5px; overflow-wrap:anywhere; }
+.sel { border:1px solid var(--rule); padding:10px 12px; display:flex; flex-direction:column; gap:6px; } .sel b { font-size:16px; }
+.quiet { color:var(--muted); font-size:13.5px; } .acts { display:flex; gap:6px; flex-wrap:wrap; }
+.btn { font:500 13px/1 var(--ui); color:var(--ink); background:var(--chip); border:1px solid var(--rule); padding:7px 10px; cursor:pointer; }
+.sl { display:grid; grid-template-columns:104px minmax(0,1fr) 40px; gap:8px; align-items:center; font-size:13.5px; } .sl output { font:12px var(--num); text-align:right; }
+input[type=range] { width:100%; accent-color:var(--mark); } input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:var(--mark); }
+input[type=search] { width:100%; font:14px var(--ui); padding:7px 9px; border:1px solid var(--rule); background:var(--sheet); color:var(--ink); }
+details { border-bottom:1px solid var(--rule); } summary { display:flex; align-items:center; gap:8px; padding:9px 2px; cursor:pointer; font-weight:600; } summary small { margin-left:auto; color:var(--muted); font-weight:400; font-size:12.5px; }
+ul { list-style:none; margin:0 0 8px; padding:0; } li button { width:100%; display:grid; grid-template-columns:34px minmax(0,1fr) auto; gap:8px; text-align:left; font:13.5px/1.3 var(--ui); color:var(--ink); background:none; border:0; padding:5px 4px; cursor:pointer; }
+li i { font:600 12px/1.5 var(--num); color:var(--muted); } li span { overflow-wrap:anywhere; } li small { display:block; color:var(--muted); font-size:12px; } li em { font:12px/1.5 var(--num); color:var(--muted); }
+li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:3px 0; } .sw { width:14px; height:14px; border:1px solid var(--rule); }
+.notes { margin:0; padding-left:18px; list-style:disc; font-size:13.5px; }
+@media (max-width:820px) { html, body { height:auto; } .app { grid-template-columns:minmax(0,1fr); height:auto; } .stage { height:66vh; min-height:380px; } .panel { overflow:visible; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage" aria-label="3D model">
+    <canvas id="gl"></canvas><div class="over" id="over"></div>
+    <div class="bar">
+      <div class="grp" role="group" aria-label="Views"><button data-v="iso">Iso</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="side">Side</button></div>
+      <div class="grp" role="group" aria-label="Display"><button id="bParts" aria-pressed="false">Hide components</button><button id="bGlass" aria-pressed="false">Transparent</button><button id="bIpb" aria-pressed="false" title="Illustrated parts breakdown">IPB</button><button id="bLayers" aria-pressed="false">Layers</button><button id="bMeas" aria-pressed="false">Measure</button><button id="bReset">Reset</button></div>
+      <div class="grp" role="group" aria-label="Build" id="builds" hidden></div>
+    </div>
+    <div class="hint" id="hint"></div><div class="msg" id="msg">Loading the model…</div>
+  </section>
+  <aside class="panel">
+    <header><h1>@@TITLE@@</h1><p class="sub">@@SUB@@</p></header>
+    <section><h2>Selected part</h2><div class="sel" id="sel"></div></section>
+    <section id="sliders"><h2>Display</h2>
+      <label class="sl"><span>Components</span><input type="range" id="sParts" min="0" max="100" value="100"><output></output></label>
+      <label class="sl" id="lBoard"><span>Board</span><input type="range" id="sBoard" min="0" max="100" value="100"><output></output></label>
+      <label class="sl"><span>Pull apart</span><input type="range" id="sSpread" min="0" max="100" value="0"><output></output></label></section>
+    <section id="layers" hidden><h2>Copper layers</h2><div id="layList"></div></section>
+    <section><h2>Parts list</h2><input type="search" id="find" placeholder="Find a part or value" aria-label="Find a part or value"><div id="list"></div></section>
+    <section><h2>About this model</h2><dl id="facts"></dl></section>
+    <section id="noteBox" hidden><h2>Notes</h2><ul class="notes" id="notes"></ul></section>
+  </aside>
+</div>
+<script id="geo" type="text/plain">@@GEO@@</script>
+<script type="module">
+/*@@LIB@@*/
+(async () => {
+const D = /*@@DATA@@*/null, B = D.board, $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el = (t, props = {}, ...kids) => { const e = Object.assign(document.createElement(t), props); e.append(...kids); return e; };
+const stage = $("stage"), canvas = $("gl"), over = $("over"), HINT = "Drag to rotate · right-drag or two fingers to pan · scroll or pinch to zoom · click a part";
+$("hint").textContent = HINT;
+const fail = t => { $("msg").hidden = false; $("msg").textContent = t; };
+let R;
+try { R = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fail("This browser has 3D graphics (WebGL) turned off, so the model cannot be drawn."); }
+R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 5000); cam.up.set(0, 0, 1);
+const ctl = new OrbitControls(cam, canvas); ctl.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches; ctl.dampingFactor = .14; ctl.zoomToCursor = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9098a0, 2)); const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(.5, .9, 1); cam.add(sun); scene.add(cam);
+let dirty = true; ctl.addEventListener("change", () => dirty = true);
+
+// ---- geometry: one gzip stream of positions (int16), normals (int8) and triangles (uint32)
+let raw;
+try { const b = atob($("geo").textContent), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  raw = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); $("geo").remove(); }
+catch (e) { return fail("This browser is too old to unpack the model. Any current Chrome, Edge, Firefox or Safari will open it."); }
+const pos = new Int16Array(raw, 0, D.nv * 3), nor = new Int8Array(raw, D.nv * 6, D.nv * 3), idx = new Uint32Array(raw.slice(D.nv * 9));
+const mats = D.mats.map(c => new THREE.MeshPhongMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2]), specular: 0x2a2a2a, shininess: 45, side: THREE.DoubleSide, opacity: c[3], transparent: c[3] < 1 }));
+const lit = mats.map(m => { const c = m.clone(); c.emissive.set(0xc03a1a); c.emissiveIntensity = .55; return c; });
+const partsG = new THREE.Group(), boardG = new THREE.Group(), layG = new THREE.Group(), lineG = new THREE.Group(), measG = new THREE.Group(); scene.add(partsG, boardG, layG, lineG, measG);
+const parts = D.parts.map(p => {
+  const node = new THREE.Group(), box = new THREE.Box3();
+  p.meshes = p.prims.map(([m, v0, nv, i0, ni]) => {
+    const g = new THREE.BufferGeometry(), f = new Float32Array(nv * 3); for (let i = 0; i < f.length; i++) f[i] = pos[v0 * 3 + i] * D.q;
+    g.setAttribute("position", new THREE.BufferAttribute(f, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor.slice(v0 * 3, (v0 + nv) * 3), 3, true));
+    g.setIndex(new THREE.BufferAttribute(idx.slice(i0, i0 + ni), 1)); g.computeBoundingBox(); box.union(g.boundingBox);
+    const o = new THREE.Mesh(g, mats[m]); o.userData = { p, m }; node.add(o); return o; });
+  partsG.add(node); return Object.assign(p, { node, box, c: box.getCenter(new THREE.Vector3()), s: box.getSize(new THREE.Vector3()), show: true });
+});
+const all = new THREE.Box3(); parts.forEach(p => all.union(p.box));
+
+// ---- the board: a real solid with its holes, faces painted from the plotted layers
+const tex = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().load(url, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.repeat.set(1 / B.w, 1 / B.h); t.offset.set(.5, .5); ok(t); }, undefined, no));
+const HUE = ["#d9553b", "#3f8f5a", "#c98a1b", "#3b86a8", "#8a5cb0", "#3d62c4", "#a8456f", "#6d7a2a"], layers = []; let boardMats = [];
+if (B) {
+  const shape = new THREE.Shape(B.outline.map(p => new THREE.Vector2(...p))); [...B.cuts, ...B.holes.map(h => h.p)].forEach(l => shape.holes.push(new THREE.Path(l.map(p => new THREE.Vector2(...p)))));
+  const flat = new THREE.ShapeGeometry(shape), [top, bot, ...cu] = await Promise.all([tex(B.top, 1), tex(B.bottom, 1), ...B.layers.map(l => tex(l.img))]);
+  const face = (map, side, z) => { const m = new THREE.MeshPhongMaterial({ map, side, specular: 0x222222, shininess: 60 }), o = new THREE.Mesh(flat, m); o.position.z = z; boardG.add(o); boardMats.push(m); return o; };
+  face(top, THREE.FrontSide, 0); const bf = face(bot, THREE.BackSide, -B.t);
+  const wall = (l, colour, inset) => { const v = [], n = l.length; l.forEach((a, i) => { const b = l[(i + 1) % n]; v.push(a[0], a[1], 0, b[0], b[1], 0, b[0], b[1], -B.t, a[0], a[1], 0, b[0], b[1], -B.t, a[0], a[1], -B.t); }); return v; };
+  const solid = (loops, colour) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(loops.flatMap(l => wall(l)), 3)); g.computeVertexNormals(); const m = new THREE.MeshPhongMaterial({ color: colour, side: THREE.DoubleSide, shininess: 20 }); boardG.add(new THREE.Mesh(g, m)); boardMats.push(m); };
+  solid([B.outline, ...B.cuts, ...B.holes.filter(h => !h.plated).map(h => h.p)], 0x8a7c48); if (B.holes.some(h => h.plated)) solid(B.holes.filter(h => h.plated).map(h => h.p), 0xc9a24c);
+  B.layers.forEach((l, i) => {
+    const g = new THREE.Group(), base = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: 0x8d9a86, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false })), c = new THREE.Color(HUE[i % HUE.length]);
+    const o = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: c, alphaMap: cu[i], transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .08 })); o.position.z = .02; g.add(base, o); layG.add(g); layers.push({ ...l, g, base, on: true });
+    const cb = el("input", { type: "checkbox", checked: true }); cb.onchange = () => { layers[i].on = cb.checked; if (!st.layers) $("bLayers").click(); else draw(); };
+    const sw = el("span", { className: "sw" }); sw.style.background = HUE[i % HUE.length]; $("layList").append(el("label", { className: "lay" }, cb, sw, `${i + 1}  ${l.name}${l.label && l.label !== l.name ? " · " + l.label : ""}`));
+  });
+  all.union(new THREE.Box3(new THREE.Vector3(-B.w / 2, -B.h / 2, -B.t), new THREE.Vector3(B.w / 2, B.h / 2, 0))); $("layers").hidden = false;
+} else { $("lBoard").hidden = true; $("bLayers").hidden = true; }
+const mid = all.getCenter(new THREE.Vector3()), size = all.getSize(new THREE.Vector3()), big = Math.max(size.x, size.y, size.z);
+
+// ---- items: equal parts share one number in the breakdown
+const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true }), groups = new Map(), items = [];
+parts.forEach(p => { if (!groups.has(p.group)) groups.set(p.group, new Map()); const g = groups.get(p.group), k = p.value || p.fp ? p.value + "|" + p.fp : p.id; if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+[...groups].sort((a, b) => nat(a[0], b[0])).forEach(([name, g]) => {
+  const set = [...g.values()].map(ps => ps.sort((a, b) => nat(a.id, b.id))).sort((a, b) => nat(a[0].id, b[0].id)), ul = el("ul"), cb = el("input", { type: "checkbox", checked: true, ariaLabel: "Show " + name });
+  const mine = set.flat(); cb.onclick = e => e.stopPropagation(); cb.onchange = () => { mine.forEach(p => p.show = cb.checked); draw(); };
+  set.forEach(ps => { const it = { no: items.length + 1, ps }; items.push(it); ps.forEach(p => p.item = it);
+    it.row = el("button", { type: "button", ariaPressed: "false" }, el("i", { textContent: it.no }), el("span", {}, ps.map(p => p.name).join(", "), el("small", { textContent: ps[0].value || ps[0].desc || ps[0].fp || "" })), el("em", { textContent: ps.length > 1 ? "×" + ps.length : "" }));
+    it.row.onclick = () => pick(sel && sel.item === it && !sel.p ? null : { item: it }); it.key = (ps.map(p => p.name).join(" ") + " " + ps[0].value + " " + ps[0].desc + " " + ps[0].fp).toLowerCase(); ul.append(it.li = el("li", {}, it.row));
+    it.no$ = el("button", { type: "button", className: "no", textContent: it.no, hidden: true, title: ps.map(p => p.name).join(", ") + (ps[0].value ? " · " + ps[0].value : "") }); it.no$.onclick = () => pick({ item: it, p: it.at }); over.append(it.no$); });
+  const d = el("details", { open: groups.size === 1 }, el("summary", {}, cb, name, el("small", { textContent: mine.length + (mine.length === 1 ? " part" : " parts") })), ul); $("list").append(d); ul.det = d; set.forEach(ps => ps[0].item.det = d);
+});
+$("find").oninput = e => { const q = e.target.value.trim().toLowerCase(); items.forEach(i => i.li.hidden = !!q && !q.split(/\s+/).every(w => i.key.includes(w))); document.querySelectorAll("#list details").forEach(d => { const any = d.querySelector("li:not([hidden])"); d.hidden = !any; d.open = q ? !!any : groups.size === 1; }); };
+D.facts.forEach(([k, v]) => $("facts").append(el("dt", { textContent: k }), el("dd", { textContent: v }))); D.notes.forEach(n => $("notes").append(el("li", { textContent: n }))); $("noteBox").hidden = !D.notes.length;
+
+// ---- how far each part moves when the model is pulled apart
+const layGap = B ? big * .11 : 0, foot = p => Math.max(p.s.x, p.s.y), lift = new THREE.Vector3();
+function away(p, e) {
+  if (!B) return lift.copy(p.c).sub(mid).multiplyScalar(1.1 * e);
+  if (p.side === "bottom") return lift.set(0, 0, -e * big * .28 - (st.layers ? layGap * (.25 + e) * (B.layers.length - 1) : 0));
+  return lift.set(0, 0, e * big * (foot(p) < 2.6 ? .13 : foot(p) < 7 ? .27 : .44));
+}
+const st = { layers: false, parts: true, ipb: false, spread: 0, po: 1, bo: 1, hide: new Set() }; let sel = null, meas = null;
+const lineMat = new THREE.LineBasicMaterial({ color: 0x66727e, transparent: true, opacity: .45 });
+function see(ms, o, base) { ms.forEach((m, i) => { const v = o * (base ? base[i][3] : 1), t = v < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = v; m.depthWrite = v > .95; }); }
+function draw() {
+  const e = st.spread; partsG.visible = st.parts && st.po > 0; see(mats, st.po, D.mats); see(boardMats, st.bo); boardG.visible = !st.layers && st.bo > 0; layG.visible = st.layers;
+  layers.forEach((l, i) => { l.g.visible = l.on; l.g.position.z = -i * layGap * (.25 + e); });
+  const v = []; parts.forEach(p => { p.on = p.show && !st.hide.has(p.id); p.node.visible = p.on; p.node.position.copy(away(p, e)); if (B && p.on && e > .02) { const z = p.side === "bottom" ? p.box.max.z : p.box.min.z; v.push(p.c.x, p.c.y, p.side === "bottom" ? -B.t : 0, p.c.x, p.c.y, z + p.node.position.z); }
+    const hot = sel && (sel.p ? sel.p === p : sel.item === p.item); p.meshes.forEach(o => o.material = (hot ? lit : mats)[o.userData.m]); });
+  lineG.children.forEach(c => c.geometry.dispose()); lineG.clear(); if (v.length && partsG.visible) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); lineG.add(new THREE.LineSegments(g, lineMat)); }
+  items.forEach(i => i.row.setAttribute("aria-pressed", String(!!sel && sel.item === i)));
+  [["sParts", st.po], ["sBoard", st.bo], ["sSpread", st.spread]].forEach(([id, x]) => { $(id).value = Math.round(x * 100); $(id).parentNode.querySelector("output").textContent = Math.round(x * 100) + "%"; });
+  const press = (id, on) => $(id).setAttribute("aria-pressed", String(on)); press("bParts", !st.parts); $("bParts").textContent = st.parts ? "Hide components" : "Show components"; press("bGlass", st.po < 1); press("bIpb", st.ipb); press("bLayers", st.layers); press("bMeas", !!meas); dirty = true;
+}
+function pick(s) {
+  sel = s; const box = $("sel"); box.replaceChildren();
+  if (!s) box.append(el("p", { className: "quiet", textContent: "Click a part in the model or in the list." }));
+  else { const p = s.p || s.item.ps[0], many = !s.p && s.item.ps.length > 1, dl = el("dl"), row = (k, v) => v && dl.append(el("dt", { textContent: k }), el("dd", { textContent: v }));
+    box.append(el("b", { textContent: many ? `${s.item.ps.length} parts` : p.name })); if (p.value) box.append(el("p", { textContent: p.value })); if (p.desc && p.desc !== p.value) box.append(el("p", { className: "quiet", textContent: p.desc }));
+    row("Item", String(s.item.no)); if (many) row("Parts", s.item.ps.map(q => q.name).join(", ")); row("Group", p.group); row("Side", p.side); row("Footprint", p.fp); Object.entries(p.extra).forEach(([k, v]) => row(k, v)); row("Size", [p.s.x, p.s.y, p.s.z].map(x => x.toFixed(1)).join(" × ") + " mm"); box.append(dl);
+    const h = el("button", { className: "btn", type: "button", textContent: "Hide" }), z = el("button", { className: "btn", type: "button", textContent: "Zoom to it" }), c = el("button", { className: "btn", type: "button", textContent: "Clear" }); const list = s.p ? [s.p] : s.item.ps;
+    h.onclick = () => { list.forEach(q => q.show = false); pick(null); }; c.onclick = () => pick(null); z.onclick = () => { const b = new THREE.Box3(); list.forEach(q => b.expandByObject(q.node)); fit(b, cam.position.clone().sub(ctl.target)); }; box.append(el("div", { className: "acts" }, z, h, c));
+    s.item.det.open = true; s.item.row.scrollIntoView({ block: "nearest" }); }
+  draw();
+}
+function shown() { const b = new THREE.Box3(); if (boardG.visible) b.expandByObject(boardG); if (layG.visible) b.expandByObject(layG); if (partsG.visible) parts.forEach(p => p.on && b.expandByObject(p.node)); return b.isEmpty() ? all.clone() : b; }
+function fit(b, dir) {
+  const c = b.getCenter(new THREE.Vector3()), d = dir.clone().normalize(), f = Math.tan(cam.fov * Math.PI / 360), r = new THREE.Vector3().crossVectors(cam.up, d); if (r.lengthSq() < 1e-6) r.set(1, 0, 0); r.normalize(); const u = new THREE.Vector3().crossVectors(d, r); let D_ = .1;
+  for (let i = 0; i < 8; i++) { const q = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c); D_ = Math.max(D_, q.dot(d) + Math.max(Math.abs(q.dot(u)) / f, Math.abs(q.dot(r)) / (f * cam.aspect))); }
+  D_ = Math.max(D_ * 1.12, big * .05); ctl.target.copy(c); cam.position.copy(c).addScaledVector(d, D_); cam.near = big / 2000; cam.far = big * 60; cam.updateProjectionMatrix(); ctl.update(); dirty = true;
+}
+const DIR = { iso: [.75, -1.15, .95], top: [0, -.001, 1], bottom: [0, .001, -1], front: [0, -1, .12], back: [0, 1, .45], side: [1, 0, .12] }; let view = "iso";
+const look = v => { view = v; fit(shown(), new THREE.Vector3(...DIR[v])); };
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => look(b.dataset.v));
+$("bParts").onclick = () => { st.parts = !st.parts; draw(); };
+$("bGlass").onclick = () => { st.po = st.po < 1 ? 1 : .25; draw(); };
+$("bIpb").onclick = () => { st.ipb = !st.ipb; st.spread = st.ipb ? 1 : 0; if (st.ipb) { st.parts = true; st.po = 1; } draw(); if (view === "top" || view === "bottom") view = "iso"; look(view); };
+$("bLayers").onclick = () => { st.layers = !st.layers; if (st.layers && !st.ipb) { st.spread = Math.max(st.spread, .6); st.parts = false; } if (!st.layers && !st.ipb) { st.spread = 0; st.parts = true; } draw(); look("iso"); };
+$("bReset").onclick = () => { Object.assign(st, { layers: false, parts: true, ipb: false, spread: 0, po: 1, bo: 1 }); parts.forEach(p => p.show = true); layers.forEach(l => l.on = true); document.querySelectorAll(".panel input[type=checkbox]").forEach(c => c.checked = true); stopMeas(); pick(null); look("iso"); };
+$("sParts").oninput = e => { st.po = e.target.value / 100; st.parts = true; draw(); }; $("sBoard").oninput = e => { st.bo = e.target.value / 100; draw(); }; $("sSpread").oninput = e => { st.spread = e.target.value / 100; draw(); };
+if (D.builds.length) { const h = $("builds"), set = i => { st.hide = new Set(D.builds[i].hide); [...h.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === i))); draw(); }; h.hidden = false; D.builds.forEach((b, i) => { const x = el("button", { textContent: b.name }); x.onclick = () => set(i); h.append(x); }); set(0); }
+
+// ---- measuring and picking
+const ray = new THREE.Raycaster(), red = new THREE.LineBasicMaterial({ color: 0xd03a20, depthTest: false }), tip = el("div", { className: "tip", hidden: true }); over.append(tip);
+function clearMeas() { measG.clear(); tip.hidden = true; if (meas) meas.pts = []; }
+function stopMeas() { clearMeas(); meas = null; $("hint").textContent = HINT; }
+$("bMeas").onclick = () => { if (meas) stopMeas(); else { meas = { pts: [] }; $("hint").textContent = "Measure: click two points. Press Esc to stop."; } draw(); };
+addEventListener("keydown", e => { if (e.key === "Escape") { if (meas) { stopMeas(); draw(); } else pick(null); } });
+function hitAt(e) { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); const t = []; if (partsG.visible) parts.forEach(p => p.on && t.push(...p.meshes)); if (boardG.visible) t.push(...boardG.children); if (layG.visible) layers.forEach(l => l.on && t.push(l.base)); return ray.intersectObjects(t, false)[0]; }
+let down = null; canvas.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+canvas.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = hitAt(e);
+  if (!meas) { const p = h && h.object.userData.p; return pick(p ? { item: p.item, p } : null); } if (!h) return; if (meas.pts.length === 2) clearMeas(); meas.pts.push(h.point.clone());
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(cam.position.distanceTo(h.point) * .004, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd03a20, depthTest: false })); dot.position.copy(h.point); dot.renderOrder = 9; measG.add(dot);
+  if (meas.pts.length === 2) { const [a, b] = meas.pts, l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), red); l.renderOrder = 9; measG.add(l); const d = b.clone().sub(a); tip.textContent = d.length().toFixed(2) + " mm"; tip.hidden = false; $("hint").textContent = `${d.length().toFixed(2)} mm · across ${Math.abs(d.x).toFixed(2)} · deep ${Math.abs(d.y).toFixed(2)} · up ${Math.abs(d.z).toFixed(2)}. Click again for a new one, Esc to stop.`; } dirty = true; });
+
+// ---- numbers for the breakdown: biggest parts first, never on top of each other; zoom in to see more
+const v3 = new THREE.Vector3(), order = items.slice().sort((a, b) => foot(b.ps[0]) - foot(a.ps[0]));
+function numbers() {
+  const w = stage.clientWidth, h = stage.clientHeight, used = [], want = st.ipb && partsG.visible; const list = sel ? [sel.item, ...order.filter(i => i !== sel.item)] : order;
+  list.forEach(it => { let put = null; if (want) for (const p of sel && sel.item === it && sel.p ? [sel.p] : it.ps) { if (!p.on) continue; v3.copy(p.c).add(p.node.position); v3.z = (p.side === "bottom" ? p.box.min.z : p.box.max.z) + p.node.position.z; v3.project(cam); if (v3.z > 1) continue; const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h - 14; if (x < 12 || y < 58 || x > w - 12 || y > h - 40) continue; if (used.every(u => Math.abs(u[0] - x) > 27 || Math.abs(u[1] - y) > 22)) { put = [x, y]; it.at = p; break; } }
+    it.no$.hidden = !put; if (put) { used.push(put); it.no$.style.transform = `translate(${put[0]}px,${put[1]}px) translate(-50%,-50%)`; it.no$.classList.toggle("on", !!sel && sel.item === it); } });
+  if (!tip.hidden) { v3.copy(meas.pts[0]).add(meas.pts[1]).multiplyScalar(.5).project(cam); tip.style.transform = `translate(${(v3.x + 1) / 2 * w}px,${(1 - v3.y) / 2 * h}px) translate(-50%,-140%)`; }
+}
+const paint = () => { R.setClearColor(new THREE.Color(css("--view")), 1); dirty = true; }; matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; }; new ResizeObserver(resize).observe(stage);
+$("msg").hidden = true; resize(); paint(); pick(null); look("iso");
+(function loop() { requestAnimationFrame(loop); ctl.update(); if (!dirty) return; dirty = false; R.render(scene, cam); numbers(); })();
+document.documentElement.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
