@@ -10,7 +10,7 @@
   --schematic F.kicad_sch    put the schematic in the page too (default for a board: the one beside it; "none" for none)
   --px N                     pixels per mm in the layer pictures (default 52)
 Needs numpy and Pillow; boards also need kicad-cli and pdftoppm. Nothing is fetched, now or when the page is opened."""
-import argparse, base64, collections, concurrent.futures as cf, gzip, html, io, json, math, os, re, struct, subprocess as sp, sys, tempfile
+import argparse, atexit, base64, collections, concurrent.futures as cf, gzip, html, io, json, math, os, re, struct, subprocess as sp, sys, tempfile
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
@@ -175,7 +175,7 @@ def main():
     for q in ("model", "out"): a.add_argument(q)
     for q in ("--title", "--sub", "--config", "--schematic"): a.add_argument(q)
     a.add_argument("--px", type=float, default=52); o = a.parse_args(); C = json.load(open(o.config)) if o.config else {}
-    tmp = tempfile.mkdtemp(prefix="view3d-"); B = None; meta = {}
+    tmp = tempfile.mkdtemp(prefix="view3d-"); atexit.register(sp.run, ["find", tmp, "-delete"]); B = None; meta = {}
     if o.model.endswith(".kicad_pcb"):
         g = tmp + "/parts.glb"
         with cf.ThreadPoolExecutor(2) as ex:
@@ -210,5 +210,4 @@ def main():
     for k, v in (("@@TITLE@@", html.escape(title)), ("@@SUB@@", html.escape(o.sub or "")), ("/*@@LIB@@*/", lib.replace("</script", "<\\/script")), ("/*@@DATA@@*/null", js(data)), ("@@GEO@@", geo), ("@@SCH@@", drawn)):
         assert k in page, k; page = page.replace(k, v)
     open(o.out, "w").write(page); print(f"{o.out}: {len(page) / 1e6:.1f} MB, {ni // 3} triangles")
-    sp.run(["find", tmp, "-delete"])
 if __name__ == "__main__": main()
