@@ -41,6 +41,8 @@ ul { list-style:none; margin:0 0 8px; padding:0; } li button { width:100%; displ
 li i { font:600 12px/1.5 var(--num); color:var(--muted); } li span { overflow-wrap:anywhere; } li small { display:block; color:var(--muted); font-size:12px; } li em { font:12px/1.5 var(--num); color:var(--muted); }
 li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:3px 0; } .sw { width:14px; height:14px; border:1px solid var(--rule); }
 .notes { margin:0; padding-left:18px; list-style:disc; font-size:13.5px; }
+#paper { display:none; }
+@media print { @page { size:landscape; margin:8mm; } body.paper { display:block; height:auto; padding:0; background:#fff; } body.paper .app { display:none; } body.paper #paper { display:block; } #paper svg { display:block; margin:0 auto; break-inside:avoid; break-after:page; } #paper svg:last-child { break-after:auto; } }
 @media (max-width:820px) { html, body { height:auto; } .app { grid-template-columns:minmax(0,1fr); height:auto; } .stage { height:66vh; min-height:380px; } .panel { overflow:visible; } }
 </style>
 </head>
@@ -51,6 +53,7 @@ li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-i
     <div class="bar">
       <div class="grp" role="group" aria-label="Page" id="gSch" hidden><button id="b3d" aria-pressed="true">3D</button><button id="bSch" aria-pressed="false">Schematic</button></div>
       <div class="grp" role="group" aria-label="Sheets" id="tabs" hidden></div>
+      <div class="grp" id="gPrint" hidden><button id="bPrint" title="Every sheet, each on its own page">Print</button></div>
       <div class="grp" id="gViews" role="group" aria-label="Views"><button data-v="iso">Iso</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="side">Side</button></div>
       <div class="grp" id="gShow" role="group" aria-label="Display"><button id="bParts" aria-pressed="false">Hide components</button><button id="bGlass" aria-pressed="false">Transparent</button><button id="bIpb" aria-pressed="false" title="Illustrated parts breakdown">IPB</button><button id="bLayers" aria-pressed="false">Layers</button><button id="bMeas" aria-pressed="false">Measure</button><button id="bReset">Reset</button></div>
       <div class="grp" role="group" aria-label="Build" id="builds" hidden></div>
@@ -70,6 +73,7 @@ li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-i
     <section id="noteBox" hidden><h2>Notes</h2><ul class="notes" id="notes"></ul></section>
   </aside>
 </div>
+<div id="paper"></div>
 <script id="geo" type="text/plain">@@GEO@@</script>
 <script id="sheets" type="text/plain">@@SCH@@</script>
 <script>
@@ -207,9 +211,12 @@ function openSheet(i, b) {
   const s = D.sheets[i]; if (i !== sheet) { sheet = i; sch.innerHTML = drawn[i]; s.links.forEach(([to, q]) => sch.append(rect(q, 0, { "data-hit": "", "data-to": to }))); s.parts.forEach(([r, q], k) => sch.append(rect(q, .6, { "data-hit": "", "data-part": k }))); }
   [...$("tabs").children].forEach((t, k) => t.setAttribute("aria-pressed", String(k === i))); mark(); b ? see2(b, 22) : see2([0, 0, s.w, s.h], 4);
 }
-function sheetMode(on) { flat = on; if (meas) stopMeas(); sch.toggleAttribute("hidden", !on); $("tabs").hidden = !on; $("gViews").hidden = $("gShow").hidden = $("sliders").hidden = on; $("layers").hidden = on || !B; $("builds").hidden = on || !D.builds.length; $("b3d").setAttribute("aria-pressed", String(!on)); $("bSch").setAttribute("aria-pressed", String(on)); over.style.display = on ? "none" : ""; $("hint").textContent = on ? "Drag to move · scroll or pinch to zoom · click a part or a sheet" : HINT; const w = on && sel && onSheet(sel.p ? [sel.p] : sel.item.ps); if (on && !w) openSheet(Math.max(sheet, 0)); pick(sel); }
+function sheetMode(on) { flat = on; if (meas) stopMeas(); sch.toggleAttribute("hidden", !on); $("tabs").hidden = $("gPrint").hidden = !on; $("gViews").hidden = $("gShow").hidden = $("sliders").hidden = on; $("layers").hidden = on || !B; $("builds").hidden = on || !D.builds.length; $("b3d").setAttribute("aria-pressed", String(!on)); $("bSch").setAttribute("aria-pressed", String(on)); over.style.display = on ? "none" : ""; $("hint").textContent = on ? "Drag to move · scroll or pinch to zoom · click a part or a sheet" : HINT; const w = on && sel && onSheet(sel.p ? [sel.p] : sel.item.ps); if (on && !w) openSheet(Math.max(sheet, 0)); pick(sel); }
 if (D.sheets.length) {
   $("gSch").hidden = false; $("b3d").onclick = () => sheetMode(false); $("bSch").onclick = () => sheetMode(true); D.sheets.forEach((s, i) => { const t = el("button", { type: "button", textContent: s.name[0].toUpperCase() + s.name.slice(1) }); t.onclick = () => openSheet(i); $("tabs").append(t); });
+  // printing from the schematic, by the button or the browser's own menu, gives all sheets instead of the screen
+  addEventListener("beforeprint", () => { if (!flat) return; document.body.classList.add("paper"); $("paper").replaceChildren(...D.sheets.map((s, i) => { const e = svgEl("svg", { viewBox: `0 0 ${s.w} ${s.h}`, style: `width:${Math.min(100, 66 * s.w / s.h)}%;aspect-ratio:${s.w}/${s.h}` }); /* fits A4 and Letter; Safari gets heights in vh wrong on paper */ e.innerHTML = drawn[i]; const back = e.querySelector("rect"); if (back && Math.abs(back.getAttribute("width") - s.w) < 1) back.remove(); return e; })); });
+  addEventListener("afterprint", () => { document.body.classList.remove("paper"); $("paper").replaceChildren(); }); $("bPrint").onclick = () => print();
   const byId = new Map(parts.map(p => [p.id, p])), fingers = new Map(); let moved = 0; const at = (x, y) => { const r = sch.getBoundingClientRect(); return [vb[0] + (x - r.left) / r.width * vb[2], vb[1] + (y - r.top) / r.height * vb[3]]; };
   const zoom = (x, y, k) => { const [a, b] = at(x, y), w = Math.min(2500, Math.max(8, vb[2] * k)); k = w / vb[2]; vb = [a - (a - vb[0]) * k, b - (b - vb[1]) * k, w, vb[3] * k]; setVb(); };
   sch.addEventListener("wheel", e => { e.preventDefault(); zoom(e.clientX, e.clientY, Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * .004)); }, { passive: false });

@@ -14,7 +14,7 @@ a phone.
 | IPB | Illustrated parts breakdown: the model pulled apart, with numbers that match the parts list |
 | Layers | A board's copper layers, spread apart and switched one by one |
 | Measure | Distance between two clicks |
-| Schematic | The sheets, sharing the selection with the model: pick a part in one and find it in the other |
+| Schematic | The sheets, sharing the selection with the model: pick a part in one and find it in the other. Print gives every sheet its own page, or a PDF |
 
 Click a part, or its line in the parts list, to see what it is, zoom to it or hide it. The list can
 be searched, and each group switched off.
