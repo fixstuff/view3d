@@ -38,3 +38,8 @@ Python 3 with numpy and Pillow. For boards also `kicad-cli` (10 or later) and `p
 ## Test
 
     python3 test_view3d.py
+
+## License
+
+MIT. See [LICENSE](LICENSE), and [vendor/LICENSE](vendor/LICENSE) for three.js. The pages it makes
+contain code from both; your model stays yours.
