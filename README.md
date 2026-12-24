@@ -14,6 +14,7 @@ a phone.
 | IPB | Illustrated parts breakdown: the model pulled apart, with numbers that match the parts list |
 | Layers | A board's copper layers, spread apart and switched one by one |
 | Measure | Distance between two clicks |
+| Schematic | The sheets, sharing the selection with the model: pick a part in one and find it in the other |
 
 Click a part, or its line in the parts list, to see what it is, zoom to it or hide it. The list can
 be searched, and each group switched off.
@@ -23,11 +24,17 @@ be searched, and each group switched off.
 - **`.kicad_pcb`**: parts come out of KiCad in 3D. Copper, solder mask and lettering are drawn from
   KiCad's own plots, so they stay sharp and the file stays small. Parts are grouped by schematic
   sheet. Set `KICAD9_3DMODEL_DIR` (or whichever your board uses) to the 3D library; parts without a
-  model are listed when it runs.
+  model are listed when it runs. The schematic beside the board goes in too (`--schematic` names
+  another, or `none`).
 - **`.glb`**: every named node is a part. FreeCAD, Blender and most CAD programs can save this format.
 
 `--config FILE.json` adds facts, notes, part descriptions, and *builds*: buttons that show one model
 in several versions, each hiding some parts. See the top of `view3d.py`.
+
+## If it stays on a message
+
+Mail, chat and Quick Look previews do not run the page. Save the file and open it with Safari,
+Chrome, Edge or Firefox.
 
 ## Needs
 

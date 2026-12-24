@@ -12,6 +12,7 @@
 html, body { height:100%; } body { margin:0; padding:12px 16px; background:var(--bg); color:var(--ink); font:15px/1.45 var(--ui); }
 .app { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:12px; height:100%; min-height:520px; }
 .stage { position:relative; min-width:0; border:1px solid var(--rule); background:var(--view); overflow:hidden; }
+#sch { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; background:#f5f4ef; } #sch [data-hit] { fill:transparent; cursor:pointer; } #sch [data-hit]:hover { fill:#b8321f; fill-opacity:.08; } #sch .hot { fill:#b8321f; fill-opacity:.13; stroke:#b8321f; stroke-width:.35; pointer-events:none; }
 #gl { display:block; width:100%; height:100%; touch-action:none; }
 .over { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .bar { position:absolute; top:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
@@ -46,13 +47,15 @@ li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-i
 <body>
 <div class="app">
   <section class="stage" id="stage" aria-label="3D model">
-    <canvas id="gl"></canvas><div class="over" id="over"></div>
+    <canvas id="gl"></canvas><svg id="sch" hidden aria-label="Schematic"></svg><div class="over" id="over"></div>
     <div class="bar">
-      <div class="grp" role="group" aria-label="Views"><button data-v="iso">Iso</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="side">Side</button></div>
-      <div class="grp" role="group" aria-label="Display"><button id="bParts" aria-pressed="false">Hide components</button><button id="bGlass" aria-pressed="false">Transparent</button><button id="bIpb" aria-pressed="false" title="Illustrated parts breakdown">IPB</button><button id="bLayers" aria-pressed="false">Layers</button><button id="bMeas" aria-pressed="false">Measure</button><button id="bReset">Reset</button></div>
+      <div class="grp" role="group" aria-label="Page" id="gSch" hidden><button id="b3d" aria-pressed="true">3D</button><button id="bSch" aria-pressed="false">Schematic</button></div>
+      <div class="grp" role="group" aria-label="Sheets" id="tabs" hidden></div>
+      <div class="grp" id="gViews" role="group" aria-label="Views"><button data-v="iso">Iso</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="side">Side</button></div>
+      <div class="grp" id="gShow" role="group" aria-label="Display"><button id="bParts" aria-pressed="false">Hide components</button><button id="bGlass" aria-pressed="false">Transparent</button><button id="bIpb" aria-pressed="false" title="Illustrated parts breakdown">IPB</button><button id="bLayers" aria-pressed="false">Layers</button><button id="bMeas" aria-pressed="false">Measure</button><button id="bReset">Reset</button></div>
       <div class="grp" role="group" aria-label="Build" id="builds" hidden></div>
     </div>
-    <div class="hint" id="hint"></div><div class="msg" id="msg">Loading the model…</div>
+    <div class="hint" id="hint"></div><div class="msg" id="msg"><div><b>This page has to be opened in a web browser.</b><br>The 3D model is inside this file, but a preview (Mail, Messages, Quick Look, Teams) cannot show it.<br>Save the file, then open it with Safari, Chrome, Edge or Firefox.<noscript><br>If this is a browser, its JavaScript is switched off.</noscript></div></div>
   </section>
   <aside class="panel">
     <header><h1>@@TITLE@@</h1><p class="sub">@@SUB@@</p></header>
@@ -68,6 +71,11 @@ li button[aria-pressed="true"] * { color:inherit; } .lay { display:flex; align-i
   </aside>
 </div>
 <script id="geo" type="text/plain">@@GEO@@</script>
+<script id="sheets" type="text/plain">@@SCH@@</script>
+<script>
+document.getElementById("msg").textContent = "Loading the model…";
+["error", "unhandledrejection"].forEach(k => addEventListener(k, e => { if (document.documentElement.dataset.ready) return; const r = e.reason || e.error; document.getElementById("msg").textContent = "The model could not be shown: " + (r && r.message || e.message || r) + ". A current version of Safari, Chrome, Edge or Firefox should open it. " + navigator.userAgent; }));
+</script>
 <script type="module">
 /*@@LIB@@*/
 (async () => {
@@ -85,9 +93,9 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x9098a0, 2)); const sun = new THR
 let dirty = true; ctl.addEventListener("change", () => dirty = true);
 
 // ---- geometry: one gzip stream of positions (int16), normals (int8) and triangles (uint32)
-let raw;
-try { const b = atob($("geo").textContent), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  raw = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); $("geo").remove(); }
+const unpack = id => { const b = atob($(id).textContent), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); $(id).remove(); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))); };
+let raw, drawn;
+try { raw = await unpack("geo").arrayBuffer(); if (D.sheets.length) drawn = await unpack("sheets").json(); }
 catch (e) { return fail("This browser is too old to unpack the model. Any current Chrome, Edge, Firefox or Safari will open it."); }
 const pos = new Int16Array(raw, 0, D.nv * 3), nor = new Int8Array(raw, D.nv * 6, D.nv * 3), idx = new Uint32Array(raw.slice(D.nv * 9));
 const mats = D.mats.map(c => new THREE.MeshPhongMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2]), specular: 0x2a2a2a, shininess: 45, side: THREE.DoubleSide, opacity: c[3], transparent: c[3] < 1 }));
@@ -109,15 +117,15 @@ const tex = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().loa
 const HUE = ["#d9553b", "#3f8f5a", "#c98a1b", "#3b86a8", "#8a5cb0", "#3d62c4", "#a8456f", "#6d7a2a"], layers = []; let boardMats = [];
 if (B) {
   const shape = new THREE.Shape(B.outline.map(p => new THREE.Vector2(...p))); [...B.cuts, ...B.holes.map(h => h.p)].forEach(l => shape.holes.push(new THREE.Path(l.map(p => new THREE.Vector2(...p)))));
-  const flat = new THREE.ShapeGeometry(shape), [top, bot, ...cu] = await Promise.all([tex(B.top, 1), tex(B.bottom, 1), ...B.layers.map(l => tex(l.img))]);
-  const face = (map, side, z) => { const m = new THREE.MeshPhongMaterial({ map, side, specular: 0x222222, shininess: 60 }), o = new THREE.Mesh(flat, m); o.position.z = z; boardG.add(o); boardMats.push(m); return o; };
+  const plate = new THREE.ShapeGeometry(shape), [top, bot, ...cu] = await Promise.all([tex(B.top, 1), tex(B.bottom, 1), ...B.layers.map(l => tex(l.img))]);
+  const face = (map, side, z) => { const m = new THREE.MeshPhongMaterial({ map, side, specular: 0x222222, shininess: 60 }), o = new THREE.Mesh(plate, m); o.position.z = z; boardG.add(o); boardMats.push(m); return o; };
   face(top, THREE.FrontSide, 0); const bf = face(bot, THREE.BackSide, -B.t);
   const wall = (l, colour, inset) => { const v = [], n = l.length; l.forEach((a, i) => { const b = l[(i + 1) % n]; v.push(a[0], a[1], 0, b[0], b[1], 0, b[0], b[1], -B.t, a[0], a[1], 0, b[0], b[1], -B.t, a[0], a[1], -B.t); }); return v; };
   const solid = (loops, colour) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(loops.flatMap(l => wall(l)), 3)); g.computeVertexNormals(); const m = new THREE.MeshPhongMaterial({ color: colour, side: THREE.DoubleSide, shininess: 20 }); boardG.add(new THREE.Mesh(g, m)); boardMats.push(m); };
   solid([B.outline, ...B.cuts, ...B.holes.filter(h => !h.plated).map(h => h.p)], 0x8a7c48); if (B.holes.some(h => h.plated)) solid(B.holes.filter(h => h.plated).map(h => h.p), 0xc9a24c);
   B.layers.forEach((l, i) => {
-    const g = new THREE.Group(), base = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: 0x8d9a86, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false })), c = new THREE.Color(HUE[i % HUE.length]);
-    const o = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: c, alphaMap: cu[i], transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .08 })); o.position.z = .02; g.add(base, o); layG.add(g); layers.push({ ...l, g, base, on: true });
+    const g = new THREE.Group(), base = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ color: 0x8d9a86, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false })), c = new THREE.Color(HUE[i % HUE.length]);
+    const o = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ color: c, alphaMap: cu[i], transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .08 })); o.position.z = .02; g.add(base, o); layG.add(g); layers.push({ ...l, g, base, on: true });
     const cb = el("input", { type: "checkbox", checked: true }); cb.onchange = () => { layers[i].on = cb.checked; if (!st.layers) $("bLayers").click(); else draw(); };
     const sw = el("span", { className: "sw" }); sw.style.background = HUE[i % HUE.length]; $("layList").append(el("label", { className: "lay" }, cb, sw, `${i + 1}  ${l.name}${l.label && l.label !== l.name ? " · " + l.label : ""}`));
   });
@@ -147,7 +155,7 @@ function away(p, e) {
   if (p.side === "bottom") return lift.set(0, 0, -e * big * .28 - (st.layers ? layGap * (.25 + e) * (B.layers.length - 1) : 0));
   return lift.set(0, 0, e * big * (foot(p) < 2.6 ? .13 : foot(p) < 7 ? .27 : .44));
 }
-const st = { layers: false, parts: true, ipb: false, spread: 0, po: 1, bo: 1, hide: new Set() }; let sel = null, meas = null;
+const st = { layers: false, parts: true, ipb: false, spread: 0, po: 1, bo: 1, hide: new Set() }; let sel = null, meas = null, flat = false;
 const lineMat = new THREE.LineBasicMaterial({ color: 0x66727e, transparent: true, opacity: .45 });
 function see(ms, o, base) { ms.forEach((m, i) => { const v = o * (base ? base[i][3] : 1), t = v < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = v; m.depthWrite = v > .95; }); }
 function draw() {
@@ -160,14 +168,14 @@ function draw() {
   [["sParts", st.po], ["sBoard", st.bo], ["sSpread", st.spread]].forEach(([id, x]) => { $(id).value = Math.round(x * 100); $(id).parentNode.querySelector("output").textContent = Math.round(x * 100) + "%"; });
   const press = (id, on) => $(id).setAttribute("aria-pressed", String(on)); press("bParts", !st.parts); $("bParts").textContent = st.parts ? "Hide components" : "Show components"; press("bGlass", st.po < 1); press("bIpb", st.ipb); press("bLayers", st.layers); press("bMeas", !!meas); dirty = true;
 }
-function pick(s) {
-  sel = s; const box = $("sel"); box.replaceChildren();
+function pick(s, stay) {
+  sel = s; const turn = (i, b) => stay ? mark() : openSheet(i, b); if (flat && !s) mark(); const box = $("sel"); box.replaceChildren();
   if (!s) box.append(el("p", { className: "quiet", textContent: "Click a part in the model or in the list." }));
   else { const p = s.p || s.item.ps[0], many = !s.p && s.item.ps.length > 1, dl = el("dl"), row = (k, v) => v && dl.append(el("dt", { textContent: k }), el("dd", { textContent: v }));
     box.append(el("b", { textContent: many ? `${s.item.ps.length} parts` : p.name })); if (p.value) box.append(el("p", { textContent: p.value })); if (p.desc && p.desc !== p.value) box.append(el("p", { className: "quiet", textContent: p.desc }));
     row("Item", String(s.item.no)); if (many) row("Parts", s.item.ps.map(q => q.name).join(", ")); row("Group", p.group); row("Side", p.side); row("Footprint", p.fp); Object.entries(p.extra).forEach(([k, v]) => row(k, v)); row("Size", [p.s.x, p.s.y, p.s.z].map(x => x.toFixed(1)).join(" × ") + " mm"); box.append(dl);
     const h = el("button", { className: "btn", type: "button", textContent: "Hide" }), z = el("button", { className: "btn", type: "button", textContent: "Zoom to it" }), c = el("button", { className: "btn", type: "button", textContent: "Clear" }); const list = s.p ? [s.p] : s.item.ps;
-    h.onclick = () => { list.forEach(q => q.show = false); pick(null); }; c.onclick = () => pick(null); z.onclick = () => { const b = new THREE.Box3(); list.forEach(q => b.expandByObject(q.node)); fit(b, cam.position.clone().sub(ctl.target)); }; box.append(el("div", { className: "acts" }, z, h, c));
+    h.onclick = () => { list.forEach(q => q.show = false); pick(null); }; c.onclick = () => pick(null); z.onclick = () => { const b = new THREE.Box3(); list.forEach(q => b.expandByObject(q.node)); fit(b, cam.position.clone().sub(ctl.target)); }; const acts = el("div", { className: "acts" }, z, h, c), where = D.sheets.length && onSheet(list); if (where) { const b = el("button", { className: "btn", type: "button", textContent: flat ? "Show in 3D" : "Show on schematic" }); b.onclick = () => { if (flat) { sheetMode(false); z.onclick(); } else sheetMode(true); }; acts.prepend(b); } if (flat) { z.hidden = h.hidden = true; } box.append(acts); if (flat && where) turn(where[0], where[1]);
     s.item.det.open = true; s.item.row.scrollIntoView({ block: "nearest" }); }
   draw();
 }
@@ -187,6 +195,29 @@ $("bLayers").onclick = () => { st.layers = !st.layers; if (st.layers && !st.ipb)
 $("bReset").onclick = () => { Object.assign(st, { layers: false, parts: true, ipb: false, spread: 0, po: 1, bo: 1 }); parts.forEach(p => p.show = true); layers.forEach(l => l.on = true); document.querySelectorAll(".panel input[type=checkbox]").forEach(c => c.checked = true); stopMeas(); pick(null); look("iso"); };
 $("sParts").oninput = e => { st.po = e.target.value / 100; st.parts = true; draw(); }; $("sBoard").oninput = e => { st.bo = e.target.value / 100; draw(); }; $("sSpread").oninput = e => { st.spread = e.target.value / 100; draw(); };
 if (D.builds.length) { const h = $("builds"), set = i => { st.hide = new Set(D.builds[i].hide); [...h.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === i))); draw(); }; h.hidden = false; D.builds.forEach((b, i) => { const x = el("button", { textContent: b.name }); x.onclick = () => set(i); h.append(x); }); set(0); }
+
+// ---- the schematic: one sheet at a time, sharing the selection with the model
+const SVG = "http://www.w3.org/2000/svg", sch = $("sch"); let vb = null, sheet = -1;
+const svgEl = (t, a) => { const e = document.createElementNS(SVG, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; }, rect = (b, m, a) => svgEl("rect", { x: b[0] - m, y: b[1] - m, width: b[2] - b[0] + 2 * m, height: b[3] - b[1] + 2 * m, rx: .6, ...a });
+const setVb = () => sch.setAttribute("viewBox", vb.join(" "));
+function see2(b, m) { const w = b[2] - b[0] + 2 * m, h = b[3] - b[1] + 2 * m, a = stage.clientWidth / Math.max(1, stage.clientHeight - 60), W = Math.max(w, h * a), H = W * stage.clientHeight / stage.clientWidth; vb = [(b[0] + b[2] - W) / 2, (b[1] + b[3] - H) / 2 - 22 * W / stage.clientWidth, W, H]; setVb(); }
+function mark() { sch.querySelectorAll(".hot").forEach(e => e.remove()); if (!sel || sheet < 0) return; const ids = new Set((sel.p ? [sel.p] : sel.item.ps).map(p => p.id)); D.sheets[sheet].parts.forEach(([r, b]) => ids.has(r) && sch.append(rect(b, 1.2, { class: "hot" }))); }
+function onSheet(list) { const ids = new Set(list.map(p => p.id)), order = [sheet, ...D.sheets.keys()]; for (const i of order) { const b = i >= 0 && D.sheets[i].parts.filter(([r]) => ids.has(r)).map(x => x[1]); if (b && b.length) return [i, [Math.min(...b.map(q => q[0])), Math.min(...b.map(q => q[1])), Math.max(...b.map(q => q[2])), Math.max(...b.map(q => q[3]))]]; } }
+function openSheet(i, b) {
+  const s = D.sheets[i]; if (i !== sheet) { sheet = i; sch.innerHTML = drawn[i]; s.links.forEach(([to, q]) => sch.append(rect(q, 0, { "data-hit": "", "data-to": to }))); s.parts.forEach(([r, q], k) => sch.append(rect(q, .6, { "data-hit": "", "data-part": k }))); }
+  [...$("tabs").children].forEach((t, k) => t.setAttribute("aria-pressed", String(k === i))); mark(); b ? see2(b, 22) : see2([0, 0, s.w, s.h], 4);
+}
+function sheetMode(on) { flat = on; if (meas) stopMeas(); sch.toggleAttribute("hidden", !on); $("tabs").hidden = !on; $("gViews").hidden = $("gShow").hidden = $("sliders").hidden = on; $("layers").hidden = on || !B; $("builds").hidden = on || !D.builds.length; $("b3d").setAttribute("aria-pressed", String(!on)); $("bSch").setAttribute("aria-pressed", String(on)); over.style.display = on ? "none" : ""; $("hint").textContent = on ? "Drag to move · scroll or pinch to zoom · click a part or a sheet" : HINT; const w = on && sel && onSheet(sel.p ? [sel.p] : sel.item.ps); if (on && !w) openSheet(Math.max(sheet, 0)); pick(sel); }
+if (D.sheets.length) {
+  $("gSch").hidden = false; $("b3d").onclick = () => sheetMode(false); $("bSch").onclick = () => sheetMode(true); D.sheets.forEach((s, i) => { const t = el("button", { type: "button", textContent: s.name[0].toUpperCase() + s.name.slice(1) }); t.onclick = () => openSheet(i); $("tabs").append(t); });
+  const byId = new Map(parts.map(p => [p.id, p])), fingers = new Map(); let moved = 0; const at = (x, y) => { const r = sch.getBoundingClientRect(); return [vb[0] + (x - r.left) / r.width * vb[2], vb[1] + (y - r.top) / r.height * vb[3]]; };
+  const zoom = (x, y, k) => { const [a, b] = at(x, y), w = Math.min(2500, Math.max(8, vb[2] * k)); k = w / vb[2]; vb = [a - (a - vb[0]) * k, b - (b - vb[1]) * k, w, vb[3] * k]; setVb(); };
+  sch.addEventListener("wheel", e => { e.preventDefault(); zoom(e.clientX, e.clientY, Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * .004)); }, { passive: false });
+  sch.addEventListener("pointerdown", e => { if (!fingers.size) moved = 0; fingers.set(e.pointerId, [e.clientX, e.clientY]); });
+  sch.addEventListener("pointermove", e => { const p = fingers.get(e.pointerId); if (!p) return; const n = [e.clientX, e.clientY], o = [...fingers].find(([id]) => id !== e.pointerId); moved += Math.hypot(n[0] - p[0], n[1] - p[1]); if (moved > 5 && !sch.hasPointerCapture(e.pointerId)) try { sch.setPointerCapture(e.pointerId); } catch (_) {}
+    const f = o ? .5 : 1; vb[0] -= (n[0] - p[0]) * f * vb[2] / stage.clientWidth; vb[1] -= (n[1] - p[1]) * f * vb[3] / stage.clientHeight; if (o) { const q = o[1]; zoom((n[0] + q[0]) / 2, (n[1] + q[1]) / 2, Math.hypot(p[0] - q[0], p[1] - q[1]) / Math.max(1, Math.hypot(n[0] - q[0], n[1] - q[1]))); } setVb(); fingers.set(e.pointerId, n); });
+  const up = e => { const had = fingers.delete(e.pointerId); if (e.type !== "pointerup" || !had || moved > 5) return; const t = e.target.dataset || {}; if (t.to) return openSheet(+t.to); const p = t.part && byId.get(D.sheets[sheet].parts[t.part][0]); pick(p ? { item: p.item, p } : null, true); }; ["pointerup", "pointercancel"].forEach(k => sch.addEventListener(k, up));
+}
 
 // ---- measuring and picking
 const ray = new THREE.Raycaster(), red = new THREE.LineBasicMaterial({ color: 0xd03a20, depthTest: false }), tip = el("div", { className: "tip", hidden: true }); over.append(tip);
@@ -210,7 +241,7 @@ function numbers() {
   if (!tip.hidden) { v3.copy(meas.pts[0]).add(meas.pts[1]).multiplyScalar(.5).project(cam); tip.style.transform = `translate(${(v3.x + 1) / 2 * w}px,${(1 - v3.y) / 2 * h}px) translate(-50%,-140%)`; }
 }
 const paint = () => { R.setClearColor(new THREE.Color(css("--view")), 1); dirty = true; }; matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
-const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; }; new ResizeObserver(resize).observe(stage);
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; if (flat && vb) { vb[3] = vb[2] * h / w; setVb(); } }; new ResizeObserver(resize).observe(stage);
 $("msg").hidden = true; resize(); paint(); pick(null); look("iso");
 (function loop() { requestAnimationFrame(loop); ctl.update(); if (!dirty) return; dirty = false; R.render(scene, cam); numbers(); })();
 document.documentElement.dataset.ready = "1";

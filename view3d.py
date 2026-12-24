@@ -7,13 +7,15 @@
   --title T   --sub T        heading and the line under it
   --config F.json            {"facts": [[name, value]...], "notes": [...], "builds": [{"name", "hide": [ref...]}...],
                               "parts": {id: {"name","group","value","desc"}}, "up": "y"|"z", "scale": mm per model unit}
+  --schematic F.kicad_sch    put the schematic in the page too (default for a board: the one beside it; "none" for none)
   --px N                     pixels per mm in the layer pictures (default 52)
 Needs numpy and Pillow; boards also need kicad-cli and pdftoppm. Nothing is fetched, now or when the page is opened."""
 import argparse, base64, collections, concurrent.futures as cf, gzip, html, io, json, math, os, re, struct, subprocess as sp, sys, tempfile
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import schematic
 
 def read_glb(path):
     b = open(path, "rb").read()
@@ -146,7 +148,7 @@ def board(path, px, tmp):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for q in ("model", "out"): a.add_argument(q)
-    for q in ("--title", "--sub", "--config"): a.add_argument(q)
+    for q in ("--title", "--sub", "--config", "--schematic"): a.add_argument(q)
     a.add_argument("--px", type=float, default=52); o = a.parse_args(); C = json.load(open(o.config)) if o.config else {}
     tmp = tempfile.mkdtemp(prefix="view3d-"); B = None; meta = {}
     if o.model.endswith(".kicad_pcb"):
@@ -169,15 +171,18 @@ def main():
             bufs[0].append(np.round((w - off) / q).astype("<i2")); bufs[1].append(np.round(n * 127).astype("i1")); bufs[2].append(t.astype("<u4")); pr.append([m, nv, len(w), ni, t.size]); nv += len(w); ni += t.size
         e = meta.get(name, {}); plist.append(dict(id=name, name=e.get("name", name), group=e.get("group", "Parts"), value=e.get("value", ""), desc=e.get("desc", ""), fp=e.get("fp", ""), side=e.get("side", ""), extra=e.get("extra", {}), prims=pr))
     raw = b"".join(np.concatenate(b).tobytes() for b in bufs); geo = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
+    sch = o.schematic or (os.path.splitext(o.model)[0] + ".kicad_sch" if B else ""); S = schematic.sheets(sch, tmp) if o.schematic not in ("", "none", None) or os.path.exists(sch) and o.schematic != "none" else []
+    if S: print("schematic:", len(S), "sheets"); lone = {r for s in S for r, _ in s["parts"]} ^ {p["id"] for p in plist}; print("  only on the schematic or only in the model:", ", ".join(sorted(lone)) or "none")
+    drawn = base64.b64encode(gzip.compress(json.dumps([s.pop("svg") for s in S]).encode(), 9, mtime=0)).decode() if S else ""
     facts = C.get("facts", []) + ([["Size", f"{B['w']:.1f} × {B['h']:.1f} × {B['t']:.1f} mm"], ["Copper layers", str(len(B["layers"]))]] if B else []) + [["Parts shown", str(len(P))]]
     title = o.title or os.path.splitext(os.path.basename(o.model))[0]
-    data = dict(q=q, nv=nv, ni=ni, mats=mats, parts=plist, board=B, facts=facts, notes=C.get("notes", []), builds=C.get("builds", []))
+    data = dict(q=q, nv=nv, ni=ni, mats=mats, parts=plist, board=B, facts=facts, notes=C.get("notes", []), builds=C.get("builds", []), sheets=S)
     three = open(HERE + "/vendor/three.module.js").read(); i = three.rindex("export {"); names = three[i + 8:three.rindex("}")]
     orbit = open(HERE + "/vendor/OrbitControls.js").read(); m = re.match(r"import \{([^}]*)\} from 'three';", orbit); orbit = orbit[m.end():].replace("export { OrbitControls };", "return OrbitControls;")
     lib = three[:i] + "\nconst THREE = {" + names + "};\nconst OrbitControls = (() => { const {" + m[1] + "} = THREE;\n" + orbit + "\n})();\n"
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = open(HERE + "/template.html").read()
-    for k, v in (("@@TITLE@@", html.escape(title)), ("@@SUB@@", html.escape(o.sub or "")), ("/*@@LIB@@*/", lib.replace("</script", "<\\/script")), ("/*@@DATA@@*/null", js(data)), ("@@GEO@@", geo)):
+    for k, v in (("@@TITLE@@", html.escape(title)), ("@@SUB@@", html.escape(o.sub or "")), ("/*@@LIB@@*/", lib.replace("</script", "<\\/script")), ("/*@@DATA@@*/null", js(data)), ("@@GEO@@", geo), ("@@SCH@@", drawn)):
         assert k in page, k; page = page.replace(k, v)
     open(o.out, "w").write(page); print(f"{o.out}: {len(page) / 1e6:.1f} MB, {ni // 3} triangles")
     sp.run(["find", tmp, "-delete"])
