@@ -19,4 +19,43 @@ assert np.allclose(np.ptp(size["A"], 0), [10, 30, 20], atol=.02), np.ptp(size["A
 assert np.allclose(np.ptp(size["B"], 0), [20, 30, 10], atol=.02), np.ptp(size["B"], 0)      # turned a quarter about its length
 assert abs(size["B"][:, 0].max() - size["A"][:, 0].min() - 100) < .02 and abs(p[:, 2].min()) < .02
 assert "<title>a &lt;b&gt;</title>" in s and "@@" not in s and not re.search(r'(?:src|href)="https?:', s)
+sys.path.insert(0, here); import view3d
+b = '''(kicad_pcb
+\t(net 0 "")
+\t(net 1 "A{slash}B")
+\t(footprint "x"
+\t\t(layer "F.Cu")
+\t\t(at 110 100 90)
+\t\t(property "Reference" "R1")
+\t\t(pad "1" smd rect
+\t\t\t(at 2 0 90)
+\t\t\t(size 1 3)
+\t\t\t(layers "F.Cu" "F.Mask")
+\t\t\t(net 1 "A{slash}B")
+\t\t\t(pinfunction "K")
+\t\t)
+\t\t(pad "" np_thru_hole circle
+\t\t\t(at 0 0)
+\t\t\t(size 1 1)
+\t\t\t(layers "*.Cu")
+\t\t)
+\t)
+\t(segment
+\t\t(start 100 100)
+\t\t(end 103 104)
+\t\t(width 0.2)
+\t\t(layer "B.Cu")
+\t\t(net 1)
+\t)
+\t(via
+\t\t(at 103 104)
+\t\t(size 0.6)
+\t\t(drill 0.3)
+\t\t(layers "F.Cu" "B.Cu")
+\t\t(net "A{slash}B")
+\t)
+)'''
+c = view3d.copper(b, [("F.Cu", ""), ("B.Cu", "")], 100, 100)
+assert c["segs"] == [[0, 1, .2, 0, 0, 3, -4]] and c["vias"] == [[0, 3, -4, .6]] and len(c["nets"]) == 1, c     # y up
+assert len(c["pads"]) == 1 and c["pads"][0][:8] == ["R1", "1", "K", 0, 10, 2, 1, 3] and c["pads"][0][10] == 1, c["pads"]   # a quarter turn moves the pad up; the unplated hole is no pad
 print("ok")

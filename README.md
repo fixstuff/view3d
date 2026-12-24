@@ -14,6 +14,7 @@ a phone.
 | IPB | Illustrated parts breakdown: the model pulled apart, with numbers that match the parts list |
 | Layers | A board's copper layers, spread apart and switched one by one |
 | Measure | Distance between two clicks |
+| PCB | The board flat, layer by layer. Click a track, via or pad and its whole net lights up, with its pins, length and widths; or search for a net by name. Print gives one page per copper layer at true size, to lay on the real parts |
 | Schematic | The sheets, sharing the selection with the model: pick a part in one and find it in the other. Print gives every sheet its own page, or a PDF |
 
 Click a part, or its line in the parts list, to see what it is, zoom to it or hide it. The list can

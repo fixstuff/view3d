@@ -99,6 +99,32 @@ def outline(s):
         loops.append(c[:-1] if near(c[0], c[-1]) else c)
     area = lambda l: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(l, l[1:] + l[:1]))) / 2
     loops.sort(key=area, reverse=True); return loops
+def copper(s, names, cx, cy):
+    """what is joined to what: nets, tracks, vias, pads and pours, in mm, centred on the board, y up"""
+    tab = {k: v for k, v in re.findall(r'\n\t\(net (\d+) "((?:[^"\\]|\\.)*)"\)', s)}; ids = {}; lay = {n: i for i, (n, *_) in enumerate(names)}
+    def net(b):
+        m = re.search(r'\n\t+\(net (?:(\d+)(?: "((?:[^"\\]|\\.)*)")?|"((?:[^"\\]|\\.)*)")\)', b); n = m and (m[3] if m[3] is not None else m[2] if m[2] is not None else tab.get(m[1], ""))
+        return ids.setdefault(html.unescape(n), len(ids)) if n else -1
+    pt = lambda x, y: [round(float(x) - cx, 3), round(cy - float(y), 3)]; segs = []; vias = []; pads = []; pours = {}
+    for kind in ("segment", "arc"):
+        for b in blocks(s, kind):
+            p = {k: (float(x), float(y)) for k, x, y in re.findall(r"\((start|mid|end) %s %s\)" % (num, num), b)}; l = re.search(r'\(layer "([^"]+)"', b)[1]; w = float(re.search(r"\(width %s" % num, b)[1])
+            if l in lay: segs.append([net(b), lay[l], w] + [v for q in ([p["start"], p["end"]] if kind == "segment" else arc(p["start"], p["mid"], p["end"], 10)) for v in pt(*q)])
+    for b in blocks(s, "via"):
+        a = re.search(r"\(at %s %s\)" % (num, num), b); d = re.search(r"\(size %s" % num, b); vias.append([net(b), *pt(a[1], a[2]), float(d[1]) if d else .6])
+    for f in re.split(r"\n\t\(footprint ", s)[1:]:
+        f = f.split("\n\t)")[0]; X, Y, A = spot(f); ref = html.unescape((re.search(r'\(property "Reference" "((?:[^"\\]|\\.)*)"', f) or [0, ""])[1])
+        for n, shape, b in re.findall(r'\n\t\t\(pad "([^"]*)" (?:smd|thru_hole|connect) (\w+)([\s\S]*?)\n\t\t\)', f):
+            a = re.search(r"\(at %s %s(?: %s)?\)" % (num, num, num), b); z = re.search(r"\(size %s %s\)" % (num, num), b); on = re.search(r"\(layers ([^)]*)\)", b)[1]; u, v = float(a[1]), float(a[2])
+            mask = sum(1 << i for k, i in lay.items() if f'"{k}"' in on or "*.Cu" in on or "F&B.Cu" in on and k in ("F.Cu", "B.Cu")); fn = re.search(r'\(pinfunction "((?:[^"\\]|\\.)*)"', b)
+            if mask: pads.append([ref, n, html.unescape(fn[1]) if fn else "", net(b), *pt(X + u * math.cos(A) + v * math.sin(A), Y - u * math.sin(A) + v * math.cos(A)), float(z[1]), float(z[2]), round(math.radians(float(a[3] or 0)), 4), int(shape in ("circle", "oval")), mask])
+    for b in blocks(s, "zone"):
+        k = net(b)
+        if k >= 0: pours[k] = sorted(set(pours.get(k, [])) | {lay[l] for l in re.findall(r'\(filled_polygon\s*\(layer "([^"]+)"', b) if l in lay})
+    return dict(nets=list(ids), segs=segs, vias=vias, pads=pads, pours=pours)
+def spot(f):                                                # where a footprint is; KiCad 9 | 10
+    at = re.search(r"\n\t\t\(at %s %s(?: %s)?\)" % (num, num, num), f) or re.search(r"\n\t\t\(transform\s*\(translate %s %s\)(?:\s*\(rotate %s\))?" % (num, num, num), f)
+    return float(at[1]), float(at[2]), math.radians(float(at[3] or 0))
 def board(path, px, tmp):
     s = open(path).read(); L = outline(s)
     if not L: sys.exit("no board outline found")
@@ -106,8 +132,7 @@ def board(path, px, tmp):
     th = float((re.search(r"\(general[\s\S]*?\(thickness %s\)" % num, s) or [0, 1.6])[1]); holes, meta, vias = [], {}, []
     for f in re.split(r"\n\t\(footprint ", s)[1:]:
         f = f.split("\n\t)")[0]; g = lambda k: html.unescape((re.search(r'\(property "%s" "((?:[^"\\]|\\.)*)"' % k, f) or [0, ""])[1]); ref = g("Reference")
-        at = re.search(r"\n\t\t\(at %s %s(?: %s)?\)" % (num, num, num), f) or re.search(r"\n\t\t\(transform\s*\(translate %s %s\)(?:\s*\(rotate %s\))?" % (num, num, num), f)   # KiCad 9 | 10
-        X, Y, A = at.groups(); X, Y, A = float(X), float(Y), math.radians(float(A or 0)); sh = re.search(r'\(sheetname "/?([^"]*?)/?"\)', f)
+        X, Y, A = spot(f); sh = re.search(r'\(sheetname "/?([^"]*?)/?"\)', f)
         extra = {k: v for k, v in re.findall(r'\(property "([^"]+)" "((?:[^"\\]|\\.)+)"', f) if k not in ("Reference", "Value", "Footprint", "Datasheet", "Description") and not k.startswith("ki_")}
         meta[ref] = dict(value=g("Value"), desc=g("Description"), fp=f.split('"')[1].split(":")[-1], group=(sh and sh[1][:1].upper() + sh[1][1:]) or "Parts", side="bottom" if '(layer "B.Cu")' in f[:400] else "top", extra=extra)
         for p in re.findall(r'\n\t\t\(pad "[^"]*" (thru_hole|np_thru_hole)([\s\S]*?)\n\t\t\)', f):
@@ -140,9 +165,9 @@ def board(path, px, tmp):
         f = io.BytesIO(); Image.fromarray(im).save(f, "WEBP", quality=q, method=5); return "data:image/webp;base64," + base64.b64encode(f.getvalue()).decode()
     def mask(im):
         f = io.BytesIO(); Image.fromarray((im * 7 + .5).astype(np.uint8) * 36).quantize(8).save(f, "PNG", optimize=True); return "data:image/png;base64," + base64.b64encode(f.getvalue()).decode()
-    with cf.ThreadPoolExecutor(5) as ex: im = list(ex.map(lambda f: f(), [lambda: enc(face("F")), lambda: enc(face("B"))] + [lambda n=n: mask(P[n]) for n, *_ in names]))
+    with cf.ThreadPoolExecutor(5) as ex: im = list(ex.map(lambda f: f(), [lambda: enc(face("F")), lambda: enc(face("B"))] + [lambda n=n: mask(P[n]) for n, *_ in names] + [lambda n=n: mask(P[n]) for n in ("F.SilkS", "B.SilkS")]))
     flip = lambda l: [(round(x - cx, 4), round(cy - y, 4)) for x, y in l]
-    return dict(outline=flip(L[0]), cuts=[flip(l) for l in L[1:]], holes=[dict(p=[(round(a, 4), round(b, 4)) for a, b in p], plated=q) for p, q in holes], w=x1 - x0, h=y1 - y0, t=th, top=im[0], bottom=im[1],
+    return dict(outline=flip(L[0]), cuts=[flip(l) for l in L[1:]], holes=[dict(p=[(round(a, 4), round(b, 4)) for a, b in p], plated=q) for p, q in holes], w=x1 - x0, h=y1 - y0, t=th, top=im[0], bottom=im[1], silk=im[-2:], **copper(s, names, cx, cy),
                 layers=[dict(name=n, label=(u or n) + (" (plane)" if k == "power" else ""), img=im[2 + i]) for i, (n, k, u) in enumerate(names)]), meta, (cx, cy)
 
 def main():
@@ -186,4 +211,4 @@ def main():
         assert k in page, k; page = page.replace(k, v)
     open(o.out, "w").write(page); print(f"{o.out}: {len(page) / 1e6:.1f} MB, {ni // 3} triangles")
     sp.run(["find", tmp, "-delete"])
-main()
+if __name__ == "__main__": main()
