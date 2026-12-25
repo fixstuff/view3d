@@ -16,6 +16,7 @@ a phone.
 | Measure | Distance between two clicks |
 | PCB | The board flat, layer by layer. Click a track, via or pad and its whole net lights up, with its pins, length and widths; or search for a net by name. Print gives one page per copper layer at true size, to lay on the real parts |
 | Schematic | The sheets, sharing the selection with the model: pick a part in one and find it in the other. Print gives every sheet its own page, or a PDF |
+| Print | In 3D: the view as it stands on one page, and in the breakdown a list of the numbered parts. In PCB and Schematic: see above |
 
 Click a part, or its line in the parts list, to see what it is, zoom to it or hide it. The list can
 be searched, and each group switched off.

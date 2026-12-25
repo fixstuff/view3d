@@ -151,20 +151,25 @@ def board(path, px, tmp):
         f = f"{tmp}/{layer}"; r = sp.run(["kicad-cli", "pcb", "export", "pdf", "--layers", layer, "--mode-single", "--black-and-white", "--drill-shape-opt", "0", "-o", f + ".pdf", path], capture_output=True, text=True)
         if not os.path.exists(f + ".pdf"): sys.exit(f"kicad-cli could not plot {layer}: {r.stderr[-300:]}")
         sp.run(["pdftoppm", "-r", str(px * 25.4), "-gray", "-singlefile", "-x", str(round(x0 * px)), "-y", str(round(y0 * px)), "-W", str(W), "-H", str(H), f + ".pdf", f], check=True)
-        return 1 - np.asarray(Image.open(f + ".pgm"), np.float32) / 255
+        return np.asarray(Image.open(f + ".pgm"))                # kept as bytes: a big board has ten of these at 60 million points
+    ink = lambda v: 1 - v.astype(np.float32) / 255
     want = [n for n, *_ in names] + ["F.Mask", "B.Mask", "F.SilkS", "B.SilkS"]
-    with cf.ThreadPoolExecutor(5) as ex: P = dict(zip(want, ex.map(pic, want)))
+    with cf.ThreadPoolExecutor(3) as ex: P = dict(zip(want, ex.map(pic, want)))
     from PIL import ImageDraw
     dots = Image.new("L", (W, H)); dr = ImageDraw.Draw(dots)
     for x, y, d in vias: u, v, r = (x - x0) * px, (y - y0) * px, d / 2 * px; dr.ellipse((u - r, v - r, u + r, v + r), fill=255)
-    dots = np.asarray(dots, np.float32) / 255; col = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
-    def face(side):
-        cu, mk, sk = (P[f"{side}.{k}"][..., None] for k in ("Cu", "Mask", "SilkS")); im = col("0d4a2d") * (1 - cu) + col("1a7146") * cu
-        im = im * (1 - mk) + (col("b7a56d") * (1 - cu) + col("dcb65c") * cu) * mk; im = im * (1 - .45 * dots[..., None]); im = im * (1 - sk * (1 - mk)) + col("f3f3ee") * sk * (1 - mk); return im.clip(0, 255).astype(np.uint8)
+    dots = np.asarray(dots); col = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
+    def face(side):                                         # in strips, so the memory stays small
+        out = np.empty((H, W, 3), np.uint8)
+        for a in range(0, H, 256):
+            cu, mk, sk = (ink(P[f"{side}.{k}"][a:a + 256])[..., None] for k in ("Cu", "Mask", "SilkS")); im = col("0d4a2d") * (1 - cu) + col("1a7146") * cu
+            im = im * (1 - mk) + (col("b7a56d") * (1 - cu) + col("dcb65c") * cu) * mk; im = im * (1 - .45 * (dots[a:a + 256].astype(np.float32) / 255)[..., None]); im = im * (1 - sk * (1 - mk)) + col("f3f3ee") * sk * (1 - mk)
+            out[a:a + 256] = im.clip(0, 255).astype(np.uint8)
+        return out
     def enc(im, q=82):
         f = io.BytesIO(); Image.fromarray(im).save(f, "WEBP", quality=q, method=5); return "data:image/webp;base64," + base64.b64encode(f.getvalue()).decode()
     def mask(im):
-        f = io.BytesIO(); Image.fromarray((im * 7 + .5).astype(np.uint8) * 36).quantize(8).save(f, "PNG", optimize=True); return "data:image/png;base64," + base64.b64encode(f.getvalue()).decode()
+        f = io.BytesIO(); Image.fromarray(((ink(np.arange(256)) * 7 + .5).astype(np.uint8) * 36)[im]).quantize(8).save(f, "PNG", optimize=True); return "data:image/png;base64," + base64.b64encode(f.getvalue()).decode()
     with cf.ThreadPoolExecutor(5) as ex: im = list(ex.map(lambda f: f(), [lambda: enc(face("F")), lambda: enc(face("B"))] + [lambda n=n: mask(P[n]) for n, *_ in names] + [lambda n=n: mask(P[n]) for n in ("F.SilkS", "B.SilkS")]))
     flip = lambda l: [(round(x - cx, 4), round(cy - y, 4)) for x, y in l]
     return dict(outline=flip(L[0]), cuts=[flip(l) for l in L[1:]], holes=[dict(p=[(round(a, 4), round(b, 4)) for a, b in p], plated=q) for p, q in holes], w=x1 - x0, h=y1 - y0, t=th, top=im[0], bottom=im[1], silk=im[-2:], **copper(s, names, cx, cy),

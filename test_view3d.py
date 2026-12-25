@@ -19,6 +19,7 @@ assert np.allclose(np.ptp(size["A"], 0), [10, 30, 20], atol=.02), np.ptp(size["A
 assert np.allclose(np.ptp(size["B"], 0), [20, 30, 10], atol=.02), np.ptp(size["B"], 0)      # turned a quarter about its length
 assert abs(size["B"][:, 0].max() - size["A"][:, 0].min() - 100) < .02 and abs(p[:, 2].min()) < .02
 assert "<title>a &lt;b&gt;</title>" in s and "@@" not in s and not re.search(r'(?:src|href)="https?:', s)
+assert '<div class="grp" id="gPrint">' in s and s.count('addEventListener("beforeprint"') == 3             # printing works in all three views
 sys.path.insert(0, here); import view3d
 b = '''(kicad_pcb
 \t(net 0 "")
